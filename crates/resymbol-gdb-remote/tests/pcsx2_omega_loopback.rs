@@ -7,8 +7,8 @@
 
 use resymbol_gdb_remote::protocol::{encode_packet, hex_encode};
 use resymbol_gdb_remote::{
-    GdbRemoteClient, PS2_EE_GPACKET_BYTES, PS2_EE_TARGET_XML, Ps2EeCoreRegisters,
-    TargetByteOrder, TcpTransport, ps2_ee_gpacket_to_registers,
+    GdbRemoteClient, PS2_EE_GPACKET_BYTES, PS2_EE_TARGET_XML, Ps2EeCoreRegisters, TargetByteOrder,
+    TcpTransport, ps2_ee_gpacket_to_registers,
 };
 use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
@@ -47,7 +47,10 @@ impl MockPcsx2State {
         }
 
         if payload == "qSupported" || payload.starts_with("qSupported:") {
-            return (Some(b"PacketSize=1000;qXfer:features:read+".to_vec()), false);
+            return (
+                Some(b"PacketSize=1000;qXfer:features:read+".to_vec()),
+                false,
+            );
         }
 
         if let Some(range) = payload.strip_prefix("qXfer:features:read:target.xml:") {
@@ -334,7 +337,10 @@ fn pcsx2_omega_dialect_full_loopback_handshake_and_read_only_refusals() {
     assert_eq!(client.transact(b"qfThreadInfo").unwrap(), b"m1");
     assert_eq!(client.transact(b"qsThreadInfo").unwrap(), b"l");
     assert_eq!(client.transact(b"qAttached").unwrap(), b"1");
-    assert_eq!(client.transact(b"qOffsets").unwrap(), b"Text=0;Data=0;Bss=0");
+    assert_eq!(
+        client.transact(b"qOffsets").unwrap(),
+        b"Text=0;Data=0;Bss=0"
+    );
     assert_eq!(client.transact(b"T1").unwrap(), b"OK");
 
     // 708-byte little-endian g-packet decode & lossless 128-bit parity.

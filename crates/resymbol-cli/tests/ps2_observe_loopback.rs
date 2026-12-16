@@ -10,8 +10,8 @@
 
 use resymbol_gdb_remote::protocol::{encode_packet, hex_encode};
 use resymbol_gdb_remote::{
-    GdbRemoteClient, PS2_EE_GPACKET_BYTES, PS2_EE_TARGET_XML, Ps2EeCoreRegisters,
-    TargetByteOrder, TcpTransport, ps2_ee_gpacket_to_registers,
+    GdbRemoteClient, PS2_EE_GPACKET_BYTES, PS2_EE_TARGET_XML, Ps2EeCoreRegisters, TargetByteOrder,
+    TcpTransport, ps2_ee_gpacket_to_registers,
 };
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -168,7 +168,10 @@ fn serve_pcsx2_mock_once(
             .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))?;
 
         let (reply, close_after) = if text == "qSupported" || text.starts_with("qSupported:") {
-            (Some(b"PacketSize=1000;qXfer:features:read+".to_vec()), false)
+            (
+                Some(b"PacketSize=1000;qXfer:features:read+".to_vec()),
+                false,
+            )
         } else if let Some(range) = text.strip_prefix("qXfer:features:read:target.xml:") {
             let xml = PS2_EE_TARGET_XML.as_bytes();
             let reply = match range.split_once(',') {
@@ -177,7 +180,11 @@ fn serve_pcsx2_mock_once(
                         let start = off as usize;
                         let count = (len as usize).min(0x0fff).min(xml.len() - start);
                         let mut out = Vec::with_capacity(1 + count);
-                        out.push(if start + count < xml.len() { b'm' } else { b'l' });
+                        out.push(if start + count < xml.len() {
+                            b'm'
+                        } else {
+                            b'l'
+                        });
                         out.extend_from_slice(&xml[start..start + count]);
                         out
                     }
@@ -287,10 +294,9 @@ fn resymbol_cli_ps2_observe_correlates_with_live_pcsx2_tcp_loopback() {
     );
 
     // 3. Parse the emitted JSON package and extract the observed PC and data target.
-    let report_json: Value = serde_json::from_str(
-        &fs::read_to_string(&report_path).expect("read observer report JSON"),
-    )
-    .expect("valid JSON report");
+    let report_json: Value =
+        serde_json::from_str(&fs::read_to_string(&report_path).expect("read observer report JSON"))
+            .expect("valid JSON report");
     let payload = &report_json["payload"];
     assert_eq!(
         payload["exact_profile_name"].as_str(),
@@ -313,10 +319,16 @@ fn resymbol_cli_ps2_observe_correlates_with_live_pcsx2_tcp_loopback() {
     //    halted at the exact CLI-discovered observer PC.
     let mut memory = BTreeMap::new();
     for offset in 0..CODE_SIZE {
-        memory.insert(CODE_VA + offset as u32, elf_bytes[CODE_FILE_OFFSET + offset]);
+        memory.insert(
+            CODE_VA + offset as u32,
+            elf_bytes[CODE_FILE_OFFSET + offset],
+        );
     }
     for offset in 0..DATA_SIZE {
-        memory.insert(DATA_VA + offset as u32, elf_bytes[DATA_FILE_OFFSET + offset]);
+        memory.insert(
+            DATA_VA + offset as u32,
+            elf_bytes[DATA_FILE_OFFSET + offset],
+        );
     }
     let mut regs = Ps2EeCoreRegisters {
         pc: u32::try_from(observed_pc).expect("32-bit EE PC"),
@@ -378,7 +390,11 @@ fn resymbol_cli_ps2_observe_correlates_with_live_pcsx2_tcp_loopback() {
 
     // Read-only refusal (`E03`) fails closed.
     assert!(client.write_registers(&raw_g).is_err());
-    assert!(client.write_memory(u64::from(CODE_VA), &[0, 0, 0, 0]).is_err());
+    assert!(
+        client
+            .write_memory(u64::from(CODE_VA), &[0, 0, 0, 0])
+            .is_err()
+    );
 
     assert_eq!(client.transact(b"D").unwrap(), b"OK");
     server

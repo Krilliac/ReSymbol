@@ -10,8 +10,8 @@ use resymbol_analysis::{
 };
 use resymbol_gdb_remote::protocol::{encode_packet, hex_encode};
 use resymbol_gdb_remote::{
-    GdbRemoteClient, PS2_EE_GPACKET_BYTES, PS2_EE_TARGET_XML, Ps2EeCoreRegisters,
-    TargetByteOrder, TcpTransport, ps2_ee_gpacket_to_registers,
+    GdbRemoteClient, PS2_EE_GPACKET_BYTES, PS2_EE_TARGET_XML, Ps2EeCoreRegisters, TargetByteOrder,
+    TcpTransport, ps2_ee_gpacket_to_registers,
 };
 use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
@@ -155,7 +155,10 @@ fn serve_pcsx2_observer_stub(
             .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))?;
 
         let (reply, close_after) = if text == "qSupported" || text.starts_with("qSupported:") {
-            (Some(b"PacketSize=1000;qXfer:features:read+".to_vec()), false)
+            (
+                Some(b"PacketSize=1000;qXfer:features:read+".to_vec()),
+                false,
+            )
         } else if let Some(range) = text.strip_prefix("qXfer:features:read:target.xml:") {
             let xml = PS2_EE_TARGET_XML.as_bytes();
             let reply = match range.split_once(',') {
@@ -164,7 +167,11 @@ fn serve_pcsx2_observer_stub(
                         let start = off as usize;
                         let count = (len as usize).min(0x0fff).min(xml.len() - start);
                         let mut out = Vec::with_capacity(1 + count);
-                        out.push(if start + count < xml.len() { b'm' } else { b'l' });
+                        out.push(if start + count < xml.len() {
+                            b'm'
+                        } else {
+                            b'l'
+                        });
                         out.extend_from_slice(&xml[start..start + count]);
                         out
                     }
@@ -248,16 +255,25 @@ fn ps2_ee_observer_sites_correlate_with_live_pcsx2_tcp_loopback() {
         .iter()
         .find(|x| x.instruction_guest_pc == site.instruction_guest_pc)
         .expect("expected resolved data xref for observer site");
-    assert_eq!(xref.target_guest_va, u64::from(DATA_VA + DATA_TARGET_OFFSET));
+    assert_eq!(
+        xref.target_guest_va,
+        u64::from(DATA_VA + DATA_TARGET_OFFSET)
+    );
 
     // 2. Seed a real TCP loopback mock speaking PCSX2's OmegaGdbRSP dialect with
     //    the ELF's mapped code & data segments and PC halted at the observer site.
     let mut memory = BTreeMap::new();
     for offset in 0..CODE_SIZE {
-        memory.insert(CODE_VA + offset as u32, elf_bytes[CODE_FILE_OFFSET + offset]);
+        memory.insert(
+            CODE_VA + offset as u32,
+            elf_bytes[CODE_FILE_OFFSET + offset],
+        );
     }
     for offset in 0..DATA_SIZE {
-        memory.insert(DATA_VA + offset as u32, elf_bytes[DATA_FILE_OFFSET + offset]);
+        memory.insert(
+            DATA_VA + offset as u32,
+            elf_bytes[DATA_FILE_OFFSET + offset],
+        );
     }
     let mut regs = Ps2EeCoreRegisters {
         pc: u32::try_from(site.instruction_guest_pc).expect("32-bit EE guest PC"),
@@ -323,10 +339,18 @@ fn ps2_ee_observer_sites_correlate_with_live_pcsx2_tcp_loopback() {
 
     // Read-only refusals fail closed.
     assert!(client.write_registers(&raw_regs).is_err());
-    assert!(client.write_memory(u64::from(CODE_VA), &[0, 0, 0, 0]).is_err());
+    assert!(
+        client
+            .write_memory(u64::from(CODE_VA), &[0, 0, 0, 0])
+            .is_err()
+    );
     assert!(client.step().is_err());
     assert!(client.cont().is_err());
-    assert!(client.set_breakpoint_with_kind(u64::from(CODE_VA), 4).is_err());
+    assert!(
+        client
+            .set_breakpoint_with_kind(u64::from(CODE_VA), 4)
+            .is_err()
+    );
 
     assert_eq!(client.transact(b"D").unwrap(), b"OK");
     server
